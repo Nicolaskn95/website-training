@@ -3,6 +3,7 @@ import "server-only";
 // as consultas rodem só em tempo de requisição (nunca no prerender do build).
 import type { QueryFilter } from "mongoose";
 import { z } from "zod";
+import { isTelegramConfigured } from "@/lib/env";
 import { connectDB } from "@/lib/mongodb";
 import { normalize } from "@/lib/normalize";
 import { UF_SIGLAS } from "@/lib/ufs";
@@ -170,6 +171,7 @@ export async function getStatus() {
     alertas,
     regrasAtivas,
     regrasTotal,
+    telegramConfigurado: isTelegramConfigured(),
   };
 }
 

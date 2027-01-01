@@ -79,8 +79,14 @@ export async function StatusPanel() {
                 </li>
               ))}
               <li className="text-xs text-muted-foreground">
-                {u.notificados} alerta(s) enviado(s)
-                {u.pendentes > 0 && ` · ${u.pendentes} pendente(s)`}
+                {s.telegramConfigurado ? (
+                  <>
+                    {u.notificados} alerta(s) enviado(s)
+                    {u.pendentes > 0 && ` · ${u.pendentes} pendente(s)`}
+                  </>
+                ) : (
+                  "Telegram não configurado: correspondências só no painel."
+                )}
               </li>
             </ul>
             {u.erro && (
@@ -98,7 +104,7 @@ export async function StatusPanel() {
             {s.regrasAtivas} de {s.regrasTotal} regra(s) ativa(s)
           </Link>
         </p>
-        <MonitorActions />
+        <MonitorActions telegramConfigurado={s.telegramConfigurado} />
       </CardContent>
     </Card>
   );

@@ -68,6 +68,9 @@ export async function sendTelegramMessage(
   replyMarkup?: InlineKeyboard,
 ): Promise<void> {
   const { TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID } = getEnv();
+  if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) {
+    throw new TelegramError("Telegram não configurado (TELEGRAM_BOT_TOKEN e TELEGRAM_CHAT_ID).");
+  }
   const url = `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`;
   const body = JSON.stringify({
     chat_id: TELEGRAM_CHAT_ID,

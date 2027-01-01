@@ -1,5 +1,6 @@
 import "server-only";
 import type { AnyBulkWriteOperation, Types } from "mongoose";
+import { isTelegramConfigured } from "@/lib/env";
 import { connectDB } from "@/lib/mongodb";
 import { AlertRule, type AlertRuleDoc } from "@/models/AlertRule";
 import { Concurso, type ConcursoDoc } from "@/models/Concurso";
@@ -44,6 +45,7 @@ export interface MonitorSummary {
   notificados: number;
   pendentes: number;
   erroTelegram?: string;
+  telegramConfigurado: boolean;
   duracaoMs: number;
 }
 
@@ -131,6 +133,11 @@ async function aplicarRegras(novosIds: Types.ObjectId[], rules: AlertRuleDoc[]):
  */
 async function notificarPendentes(inicio: number, baseUrl?: string) {
   const filtroPendente = { "matchedRuleIds.0": { $exists: true }, notifiedAt: null };
+  // Sem Telegram as correspondências ficam só no painel; continuam pendentes e serão
+  // enviadas (até 20 + resumo) se o Telegram for configurado depois.
+  if (!isTelegramConfigured()) {
+    return { notificados: 0, pendentes: await Concurso.countDocuments(filtroPendente), erroTelegram: undefined };
+  }
   const pendentes = await Concurso.find(filtroPendente).sort({ createdAt: 1 }).limit(MAX_ALERTAS).lean();
   const totalPendentes = await Concurso.countDocuments(filtroPendente);
 
@@ -233,6 +240,7 @@ export async function runMonitor(
       notificados: envio.notificados,
       pendentes: envio.pendentes,
       erroTelegram: envio.erroTelegram,
+      telegramConfigurado: isTelegramConfigured(),
       duracaoMs: Date.now() - inicio,
     };
 

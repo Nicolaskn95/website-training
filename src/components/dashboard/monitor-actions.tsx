@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { runMonitorNow } from "@/app/actions/monitor";
 import { Button } from "@/components/ui/button";
 
-export function MonitorActions() {
+export function MonitorActions({ telegramConfigurado }: { telegramConfigurado: boolean }) {
   const [coletando, startColeta] = useTransition();
   const [testando, setTestando] = useState(false);
 
@@ -24,7 +24,8 @@ export function MonitorActions() {
       }
       const falhas = r.providers.filter((p) => !p.ok);
       const descricao = [
-        `${r.novos} novo(s), ${r.correspondencias} correspondência(s), ${r.notificados} alerta(s) enviado(s).`,
+        `${r.novos} novo(s), ${r.correspondencias} correspondência(s)` +
+          (r.telegramConfigurado ? `, ${r.notificados} alerta(s) enviado(s).` : "."),
         ...falhas.map((p) => `${p.nome}: ${p.erro}`),
         r.erroTelegram ? `Telegram: ${r.erroTelegram}` : "",
       ]
@@ -56,10 +57,12 @@ export function MonitorActions() {
         {coletando ? <Loader2Icon className="animate-spin" /> : <PlayIcon />}
         {coletando ? "Coletando…" : "Executar coleta agora"}
       </Button>
-      <Button variant="outline" onClick={testarTelegram} disabled={testando}>
-        {testando ? <Loader2Icon className="animate-spin" /> : <SendIcon />}
-        Testar Telegram
-      </Button>
+      {telegramConfigurado && (
+        <Button variant="outline" onClick={testarTelegram} disabled={testando}>
+          {testando ? <Loader2Icon className="animate-spin" /> : <SendIcon />}
+          Testar Telegram
+        </Button>
+      )}
     </div>
   );
 }

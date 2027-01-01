@@ -52,7 +52,7 @@ export default function AlertasPage() {
           <h1 className="text-2xl font-semibold tracking-tight">Regras de alerta</h1>
           <p className="text-sm text-muted-foreground">
             Defina UFs, municípios (IBGE) e palavras-chave. Concursos novos que casarem com uma regra ativa
-            são enviados ao Telegram.
+            aparecem em &quot;Meus alertas&quot; no painel (e no Telegram, se estiver configurado).
           </p>
         </div>
         <RuleDialog />

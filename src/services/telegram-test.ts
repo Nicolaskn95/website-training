@@ -1,9 +1,15 @@
-import { getEnv } from "@/lib/env";
+import { getEnv, isTelegramConfigured } from "@/lib/env";
 import { editalButton, sendTelegramMessage } from "@/services/telegram";
 
 export async function sendTestMessage(
   origin: string,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!isTelegramConfigured()) {
+    return {
+      ok: false,
+      error: "Telegram não configurado. Defina TELEGRAM_BOT_TOKEN e TELEGRAM_CHAT_ID para receber alertas.",
+    };
+  }
   try {
     const url = getEnv().APP_URL ?? origin;
     const quando = new Intl.DateTimeFormat("pt-BR", {
