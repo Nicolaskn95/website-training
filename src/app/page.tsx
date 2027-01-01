@@ -1,69 +1,122 @@
-import Image from "next/image";
+import { connection } from "next/server";
+import { unstable_rethrow } from "next/navigation";
+import { Suspense } from "react";
+import Link from "next/link";
+import { ChevronLeftIcon, ChevronRightIcon, InboxIcon } from "lucide-react";
+import { DbError } from "@/components/db-error";
+import { ConcursoCard } from "@/components/dashboard/concurso-card";
+import { FiltrosBar, hrefWith } from "@/components/dashboard/filtros";
+import { StatusPanel } from "@/components/dashboard/status-panel";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { getConcursos, parseFiltros, type Filtros } from "@/lib/queries";
 
-export default function Home() {
+/** A ação "Executar coleta agora" roda nesta rota. */
+export const maxDuration = 60;
+
+type SP = PageProps<"/">["searchParams"];
+
+async function FiltrosSection({ searchParams }: { searchParams: SP }) {
+  return <FiltrosBar filtros={parseFiltros(await searchParams)} />;
+}
+
+async function Feed({ searchParams }: { searchParams: SP }) {
+  const filtros = parseFiltros(await searchParams);
+  await connection();
+  let dados: Awaited<ReturnType<typeof getConcursos>>;
+  try {
+    dados = await getConcursos(filtros);
+  } catch (err) {
+    unstable_rethrow(err);
+    console.error("[feed]", err);
+    return <DbError error={err} />;
+  }
+
+  if (dados.itens.length === 0) {
+    return (
+      <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed p-10 text-center">
+        <InboxIcon className="size-8 text-muted-foreground" />
+        <p className="font-medium">Nenhum concurso encontrado</p>
+        <p className="max-w-sm text-sm text-muted-foreground">
+          Ajuste os filtros ou execute uma coleta. A coleta usa as UFs e municípios das{" "}
+          <Link href="/alertas" className="text-primary hover:underline">
+            regras de alerta
+          </Link>{" "}
+          ativas.
+        </p>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+    <div className="grid gap-3">
+      <p className="text-sm text-muted-foreground">
+        {dados.total.toLocaleString("pt-BR")} resultado(s)
+        {dados.paginas > 1 && ` · página ${filtros.page} de ${dados.paginas}`}
+      </p>
+      {dados.itens.map((c) => (
+        <ConcursoCard key={c.id} c={c} />
+      ))}
+      {dados.paginas > 1 && <Paginacao filtros={filtros} paginas={dados.paginas} />}
     </div>
+  );
+}
+
+function Paginacao({ filtros, paginas }: { filtros: Filtros; paginas: number }) {
+  const { page } = filtros;
+  return (
+    <nav className="flex items-center justify-between pt-2" aria-label="Paginação">
+      {page > 1 ? (
+        <Button variant="outline" nativeButton={false} render={<Link href={hrefWith(filtros, { page: page - 1 })} />}>
+          <ChevronLeftIcon /> Anterior
+        </Button>
+      ) : (
+        <span />
+      )}
+      {page < paginas && (
+        <Button variant="outline" nativeButton={false} render={<Link href={hrefWith(filtros, { page: page + 1 })} />}>
+          Próxima <ChevronRightIcon />
+        </Button>
+      )}
+    </nav>
+  );
+}
+
+function FeedSkeleton() {
+  return (
+    <div className="grid gap-3">
+      <Skeleton className="h-4 w-32" />
+      {Array.from({ length: 4 }, (_, i) => (
+        <Skeleton key={i} className="h-32 rounded-xl" />
+      ))}
+    </div>
+  );
+}
+
+export default function DashboardPage({ searchParams }: PageProps<"/">) {
+  return (
+    <main className="mx-auto grid max-w-6xl gap-6 px-4 py-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Concursos encontrados</h1>
+        <p className="text-sm text-muted-foreground">
+          Coletados do PCI Concursos e dos diários oficiais (Querido Diário).
+        </p>
+      </div>
+      <div className="grid items-start gap-6 lg:grid-cols-[1fr_300px]">
+        <section className="grid min-w-0 gap-4" aria-label="Feed de concursos">
+          <Suspense fallback={<Skeleton className="h-28 rounded-xl" />}>
+            <FiltrosSection searchParams={searchParams} />
+          </Suspense>
+          <Suspense fallback={<FeedSkeleton />}>
+            <Feed searchParams={searchParams} />
+          </Suspense>
+        </section>
+        <aside className="lg:sticky lg:top-20">
+          <Suspense fallback={<Skeleton className="h-96 rounded-xl" />}>
+            <StatusPanel />
+          </Suspense>
+        </aside>
+      </div>
+    </main>
   );
 }

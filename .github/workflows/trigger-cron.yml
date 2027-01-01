@@ -1,0 +1,38 @@
+name: Disparar coleta de concursos
+
+on:
+  schedule:
+    # A cada 3h entre 06h e 21h (horário de Brasília = UTC-3). O GitHub pode atrasar alguns minutos.
+    - cron: "0 9-23/3 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: trigger-cron
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Chamar /api/cron/monitor
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "::error::Configure os secrets APP_URL e CRON_SECRET no repositório."
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error \
+            --max-time 90 --retry 2 --retry-delay 15 --retry-all-errors \
+            -X POST \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            "${APP_URL%/}/api/cron/monitor" | tee resumo.json
+          echo
+          echo "### Resultado da coleta" >> "$GITHUB_STEP_SUMMARY"
+          echo '```json' >> "$GITHUB_STEP_SUMMARY"
+          cat resumo.json >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
